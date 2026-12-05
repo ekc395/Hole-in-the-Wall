@@ -11,6 +11,7 @@ type SearchResult = {
   review_count: number;
   summary_text: string;
   matched_terms: string[];
+  distance_miles: number | null;
 };
 
 const defaultQuery = "ramen";
@@ -94,6 +95,12 @@ const cityOptions = ["Seattle", "Bellevue", "Redmond", "Shoreline", "Lynnwood", 
 export default function App() {
   const [query, setQuery] = useState(defaultQuery);
   const [city, setCity] = useState(defaultCity);
+  const [searchMode, setSearchMode] = useState<"city" | "nearby">("city");
+  const [location, setLocation] = useState<{ lat: number; lon: number } | null>(null);
+  const [radius, setRadius] = useState(5);
+  const [locating, setLocating] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const [resultsScope, setResultsScope] = useState<string | null>(null);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [selected, setSelected] = useState<SearchResult | null>(null);
   const [saved, setSaved] = useState<string[]>([]);
@@ -112,6 +119,10 @@ export default function App() {
   }, [selected]);
 
   const loadResults = async (nextQuery = query, nextCity = city) => {
+    if (searchMode === "nearby" && !location) {
+      setLocationError("Use your location before searching nearby, or switch to By city.");
+      return;
+    }
     requestRef.current?.abort();
     const controller = new AbortController();
     requestRef.current = controller;
@@ -124,7 +135,11 @@ export default function App() {
         limit: "20",
       });
 
-      if (nextCity && nextCity !== "Anywhere") {
+      if (searchMode === "nearby" && location) {
+        params.set("lat", String(location.lat));
+        params.set("lon", String(location.lon));
+        params.set("radius", String(radius));
+      } else if (nextCity && nextCity !== "Anywhere") {
         params.set("city", nextCity);
       }
 
@@ -134,7 +149,11 @@ export default function App() {
       }
 
       const payload = await response.json();
+      if (controller.signal.aborted) return;
       setResults(payload.results ?? []);
+      setResultsScope(searchMode === "nearby"
+        ? `Within ${radius} miles of your location · Ranked by relevance, rating, and distance.`
+        : `${nextCity === "Anywhere" ? "All supported Seattle-area cities" : nextCity} · Ranked by relevance and rating.`);
       setDataMode(payload.data_status?.mode ?? null);
     } catch (err) {
       if (controller.signal.aborted) return;
@@ -154,6 +173,30 @@ export default function App() {
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     void loadResults();
+  };
+
+  const useLocation = () => {
+    setLocationError(null);
+    if (!navigator.geolocation) {
+      setLocationError("Location isn't available in this browser. You can search by city instead.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setLocation({ lat: coords.latitude, lon: coords.longitude });
+        setLocating(false);
+      },
+      (err) => {
+        setLocationError(err.code === 1
+          ? "Location permission was denied. Allow location in your browser settings or search by city."
+          : err.code === 3
+            ? "Finding your location timed out. Try again or search by city."
+            : "Couldn't find your location. Try again or search by city.");
+        setLocating(false);
+      },
+      { timeout: 10000, maximumAge: 60000 },
+    );
   };
 
   const toggleSave = (id: string) => {
@@ -199,9 +242,6 @@ export default function App() {
           <div className="leaf leaf-two" />
 
           <div className="relative mx-auto max-w-[1100px] text-center">
-            <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#71866f]/25 bg-[#e6ebdf] px-4 py-2 text-[11px] font-bold uppercase tracking-[0.19em] text-[#466149]">
-              <Icon name="spark" size={14} /> Your next favorite table
-            </p>
 
             <h1 className="font-display mx-auto max-w-[800px] text-[48px] font-semibold leading-[0.98] tracking-[-0.055em] text-[#1f382a] sm:text-[64px] lg:text-[78px]">
               Good food, found <span className="italic text-[#90775b]">your way.</span>
@@ -213,6 +253,16 @@ export default function App() {
 
             <div className="mt-10 rounded-[30px] border border-[#294f3b]/10 bg-[#fffdf8] p-5 text-left shadow-[0_24px_70px_rgba(42,61,48,0.12)] lg:p-8">
               <form onSubmit={handleSubmit} className="space-y-4">
+                <fieldset className="flex flex-wrap items-center gap-5 text-sm font-medium">
+                  <legend className="sr-only">Search location</legend>
+                  {([['city', 'By city'], ['nearby', 'Near me']] as const).map(([mode, label]) => (
+                    <label key={mode} className="flex cursor-pointer items-center gap-2">
+                      <input type="radio" name="searchMode" value={mode} checked={searchMode === mode}
+                        onChange={() => setSearchMode(mode)} className="accent-[#294f3b]" />
+                      {label}
+                    </label>
+                  ))}
+                </fieldset>
                 <div className="flex flex-col gap-4 lg:flex-row">
                   <label className="relative flex-1">
                     <span className="sr-only">Search for food</span>
@@ -227,7 +277,7 @@ export default function App() {
                     />
                   </label>
 
-                  <label className="min-w-[180px]">
+                  {searchMode === "city" ? <label className="min-w-[180px]">
                     <span className="sr-only">Choose city</span>
                     <select
                       value={city}
@@ -240,15 +290,38 @@ export default function App() {
                         </option>
                       ))}
                     </select>
-                  </label>
+                  </label> : (
+                    <div className="flex flex-col gap-3 sm:flex-row">
+                      <button type="button" onClick={useLocation} disabled={locating}
+                        className="flex items-center justify-center gap-2 rounded-full border border-[#294f3b]/20 bg-[#e6ebdf] px-5 py-3.5 text-sm font-semibold disabled:opacity-60">
+                        <Icon name="pin" size={17} />
+                        {locating ? "Finding location…" : location ? "Update location" : "Use my location"}
+                      </button>
+                      <label className="flex items-center gap-2 text-sm">
+                        Within
+                        <select value={radius} onChange={(event) => setRadius(Number(event.target.value))}
+                          className="rounded-full border border-[#294f3b]/15 bg-[#f6f5ef] px-4 py-3.5">
+                          {[1, 2, 5, 10, 25].map((miles) => <option key={miles} value={miles}>{miles} {miles === 1 ? "mile" : "miles"}</option>)}
+                        </select>
+                      </label>
+                    </div>
+                  )}
 
                   <button
                     type="submit"
-                    className="flex items-center justify-center gap-2 rounded-full bg-[#294f3b] px-7 py-3.5 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(41,79,59,0.2)] transition hover:-translate-y-0.5 hover:bg-[#1f3e2e]"
+                    disabled={searchMode === "nearby" && (!location || locating)}
+                    className="flex items-center justify-center gap-2 rounded-full bg-[#294f3b] px-7 py-3.5 text-sm font-semibold text-white shadow-[0_8px_20px_rgba(41,79,59,0.2)] transition hover:-translate-y-0.5 hover:bg-[#1f3e2e] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <Icon name="search" size={17} /> Find my spot
                   </button>
                 </div>
+                {searchMode === "nearby" && (
+                  <div className="text-sm text-[#5d6c62]">
+                    <p role="status">{locating ? "Updating your location…" : location ? "Update your location, choose a radius, then click Find my spot." : "Click Use my location, choose a radius, then click Find my spot."}</p>
+                    <p className="mt-1">Distances are straight-line miles.</p>
+                    {locationError && <p role="alert" className="mt-2 text-red-700">{locationError}</p>}
+                  </div>
+                )}
               </form>
             </div>
           </div>
@@ -264,24 +337,18 @@ export default function App() {
                 <h2 className="font-display text-4xl font-semibold tracking-[-0.04em] sm:text-5xl">
                   {results.length} {results.length === 1 ? "place" : "places"} worth a visit
                 </h2>
+                {resultsScope && <p className="mt-3 text-sm text-[#53615d]">{resultsScope}</p>}
               </div>
 
               <button
-                className="flex items-center gap-2 self-start rounded-full border border-[#294f3b]/20 bg-[#edf1e8] px-5 py-3 text-sm font-semibold transition hover:bg-white sm:self-auto"
+                disabled={searchMode === "nearby" && (!location || locating)}
+                className="flex items-center gap-2 self-start rounded-full border border-[#294f3b]/20 bg-[#edf1e8] px-5 py-3 text-sm font-semibold transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60 sm:self-auto"
                 onClick={() => void loadResults(query, city)}
               >
                 <Icon name="map" size={17} /> Refresh results
               </button>
             </div>
 
-            {dataMode === "metadata" && (
-              <p role="status" className="mb-6 rounded-2xl bg-[#edf1e8] p-4 text-sm text-[#53615d]">
-                Searching restaurant names and categories. Review search will be available after the review data is exported from the notebooks.
-              </p>
-            )}
-            {dataMode === "reviews" && (
-              <p className="mb-6 text-sm text-[#53615d]">Searching names, categories, and a sample of up to 10,000 reviews.</p>
-            )}
             {error && (
               <div className="mb-6 rounded-[24px] border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
                 {error}
@@ -333,6 +400,7 @@ export default function App() {
                           <p className="mt-1.5 text-sm text-[#637066]">
                             {restaurant.city || "Unknown city"} · {restaurant.address || "Address unavailable"}
                           </p>
+                          {restaurant.distance_miles != null && <p className="mt-2 text-sm font-medium text-[#466149]">{restaurant.distance_miles.toFixed(1)} miles away</p>}
                         </div>
                         <span className="flex shrink-0 items-center gap-1 rounded-full bg-[#edf1e8] px-2.5 py-1.5 text-sm font-bold">
                           <span className="text-[#8b734f]">★</span> {restaurant.rating.toFixed(1)}
@@ -372,7 +440,7 @@ export default function App() {
               <div className="rounded-[28px] border border-dashed border-[#294f3b]/25 bg-[#edf1e8] px-6 py-16 text-center">
                 <h3 className="font-display text-3xl font-semibold">No matches yet.</h3>
                 <p className="mx-auto mt-3 max-w-md text-[#627066]">
-                  Try another search term or switch city to surface more relevant businesses.
+                  Try another search term, choose a different city, or increase your nearby search radius.
                 </p>
               </div>
             )}
@@ -384,10 +452,9 @@ export default function App() {
             <div>
               <span className="font-display text-2xl font-semibold">Hole In the Wall</span>
               <p className="mt-3 max-w-md text-sm leading-6 text-[#c8d4ca]">
-                Search the notebook-backed business and review data for local places worth trying.
+                Ethan Chen, Nicole Chen, Nicole Ham
               </p>
             </div>
-            <p className="text-xs text-[#aebdaf]">Seattle-area restaurants, discovered your way.</p>
           </div>
         </section>
       </main>
@@ -440,6 +507,7 @@ export default function App() {
                   <div>
                     <p className="font-semibold">{selected.address || "Address unavailable"}</p>
                     <p className="mt-0.5 text-[#758078]">{selected.city || "Unknown city"}</p>
+                    {selected.distance_miles != null && <p className="mt-2 text-[#466149]">{selected.distance_miles.toFixed(1)} miles away · straight-line distance</p>}
                   </div>
                 </div>
               </div>

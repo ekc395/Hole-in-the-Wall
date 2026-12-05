@@ -79,6 +79,7 @@ UI source changes reload through Vite. Restart `python3 server.py` after generat
 
 - Search by food, restaurant name, category, or review terms (default: `ramen` in Seattle).
 - Filter to one of the 12 cities, or **Anywhere**.
+- Select **Near me**, click **Use my location**, allow browser location access, choose a radius (1–25 miles), and click **Find my spot**. Nearby searches cross city boundaries and rank matches by relevance, rating, and distance. Cards and restaurant details show straight-line distance. Switch back to **By city** to search without location; location errors do not prevent city searches.
 - See up to 20 ranked results with ratings, review counts, matched terms, and matching review excerpts.
 - Open **View restaurant** for details and an **Open in Maps** link.
 - Save restaurants with the heart button (saves reset on reload).
