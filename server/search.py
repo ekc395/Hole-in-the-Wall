@@ -121,6 +121,7 @@ class SearchService:
         for term, weight in weights.items():
             postings = self.index.get(term, {})
             idf = math.log(1 + (len(self.documents) - len(postings) + .5) / (len(postings) + .5))
+            term_scores = {}  # Each restaurant's best single document for this term, so more reviews don't add up.
             for doc_id, tf in postings.items():
                 gid, text, is_review = self.documents[doc_id]
                 if city and city.casefold() != 'anywhere' and (self.records[gid]['city'] or '').casefold() != city.casefold():
@@ -129,11 +130,13 @@ class SearchService:
                     continue
                 norm = 1 - .75 + .75 * self.lengths[doc_id] / self.avgdl
                 score = weight * idf * tf * 2.5 / (tf + 1.5 * norm)
-                scores[gid] += score
+                term_scores[gid] = max(term_scores.get(gid, 0), score)
                 matches[gid].add(term)
                 if is_review and score > best_review[gid]:
                     best_review[gid] = score
                     excerpts[gid] = text
+            for gid, score in term_scores.items():
+                scores[gid] += score
         candidates = scores if terms else self.records
         ids = [gid for gid in candidates if not city or city.casefold() == 'anywhere' or (self.records[gid]['city'] or '').casefold() == city.casefold()]
         ids = [gid for gid in ids if in_radius(gid)]
