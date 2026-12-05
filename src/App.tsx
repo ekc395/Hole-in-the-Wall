@@ -132,7 +132,7 @@ export default function App() {
     try {
       const params = new URLSearchParams({
         q: nextQuery,
-        limit: "20",
+        limit: "30",
       });
 
       if (searchMode === "nearby" && location) {
@@ -421,9 +421,11 @@ export default function App() {
                       </div>
 
                       <div className="mt-4 rounded-[18px] bg-[#edf1e8] p-3 text-sm text-[#53615d]">
-                        <strong className="text-[#24362b]">{restaurant.review_count}</strong> reviews ·
-                        {" "}
-                        {restaurant.summary_text || "No matching review excerpt available."}
+                        <p className="line-clamp-3">
+                          <strong className="text-[#24362b]">{restaurant.review_count}</strong> reviews ·
+                          {" "}
+                          {restaurant.summary_text || "No matching review excerpt available."}
+                        </p>
                       </div>
 
                       <button onClick={() => setSelected(restaurant)} className="mt-6 flex w-full items-center justify-between border-t border-[#294f3b]/10 pt-4 text-sm font-semibold">

@@ -133,7 +133,7 @@ class SearchService:
                 matches[gid].add(term)
                 if is_review and score > best_review[gid]:
                     best_review[gid] = score
-                    excerpts[gid] = text[:600] + ('…' if len(text) > 600 else '')
+                    excerpts[gid] = text
         candidates = scores if terms else self.records
         ids = [gid for gid in candidates if not city or city.casefold() == 'anywhere' or (self.records[gid]['city'] or '').casefold() == city.casefold()]
         ids = [gid for gid in ids if in_radius(gid)]
