@@ -7,7 +7,7 @@ from collections import defaultdict
 from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parent.parent / 'data'
-REVIEWS_PER_RESTAURANT = 10  # Index each restaurant's most recent reviews, so every restaurant has review text.
+REVIEWS_PER_RESTAURANT = 10 
 
 
 def json_lines(path):
@@ -66,7 +66,6 @@ def load_data(data_dir=DATA_DIR):
     reviews, review_source = [], None
     if review_path.exists():
         import pyarrow.parquet as pq
-        # Pass 1: pick each restaurant's newest rows using only the small gmap_id and time columns.
         table = pq.read_table(review_path, columns=['gmap_id', 'time'])
         gids = table.column('gmap_id').to_pylist()
         times = table.column('time').cast('int64').to_pylist()
@@ -76,7 +75,6 @@ def load_data(data_dir=DATA_DIR):
             if gid in records:
                 keep_latest(latest, gid, time, row)
         keep = sorted(row for heap in latest.values() for _, row in heap)
-        # Pass 2: stream the text column and read only the chosen rows, so the full text never sits in memory.
         offset = 0
         for batch in pq.ParquetFile(review_path).iter_batches(batch_size=100_000, columns=['gmap_id', 'text']):
             start, end = bisect.bisect_left(keep, offset), bisect.bisect_left(keep, offset + batch.num_rows)

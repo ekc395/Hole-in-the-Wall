@@ -4,7 +4,7 @@ A search engine for finding hole-in-the-wall restaurants in the Seattle area, wi
 
 Built for INFO 376 using the [Google Local reviews dataset](https://mcauleylab.ucsd.edu/public_datasets/gdrive/googlelocal/) (UCSD). Search uses an inverted index and BM25 written from scratch. The notebooks also explore ambience vocabulary; automatic query expansion with that vocabulary is not currently enabled in the app.
 
-**Coverage:** restaurants in Seattle, Bellevue, Redmond, Shoreline, Lynnwood, Bothell, Kirkland, Renton, Kent, Tukwila, Edmonds, and Federal Way. The documented cleaned dataset contains 4,931 restaurants and approximately 1.09 million reviews with text; the app indexes a sample of up to 10,000 reviews.
+**Coverage:** restaurants in Seattle, Bellevue, Redmond, Shoreline, Lynnwood, Bothell, Kirkland, Renton, Kent, Tukwila, Edmonds, and Federal Way. The documented cleaned dataset contains 4,931 restaurants and approximately 1.09 million reviews with text; the app indexes each restaurant's 10 most recent reviews (about 48,000 in total).
 
 ## Setup
 
@@ -88,7 +88,7 @@ UI source changes reload through Vite. Restart `python3 server.py` after generat
 
 The API reads saved data files; it does not execute notebooks or read their displayed cell outputs. It prefers `restaurants.csv` and `reviews.parquet`, falling back to `meta-SeattleArea.json` and `review-SeattleArea.json` when the corresponding cleaned files are absent. If review files are missing, names and categories remain searchable and the UI displays a notice. Permanently closed businesses are excluded.
 
-Review indexing is capped at 10,000 reviews, following the notebook sample size. The Parquet path reads the first batch of up to 10,000 rows and filters unusable reviews; the JSON path collects the first 10,000 usable, deduplicated reviews belonging to loaded businesses. Some restaurants therefore have no indexed reviews.
+The API indexes each restaurant's 10 most recent reviews by review time (`REVIEWS_PER_RESTAURANT` in `server/data_loader.py`), so every restaurant with reviews has review text to search; restaurants with fewer reviews contribute all of them. The Parquet path first reads only the `gmap_id` and `time` columns to choose the rows, then reads the text for just those rows; the JSON path applies the same rule to usable, deduplicated reviews. This differs from the notebook, which uses the first 10,000 reviews.
 
 The API uses the notebook's tokenizer and BM25 parameters (`k1=1.5`, `b=0.75`), adds name/category documents for direct business searches, and sums matching document scores per restaurant. This is an adaptation of the notebook, so rankings differ from review-only BM25. City selection filters businesses by city. If the request includes the user's location (`lat`, `lon`), the API computes straight-line (haversine) distance to each restaurant and can drop those outside a `radius` in miles. Results are ranked by a hybrid score: `0.6 × keyword + 0.25 × rating + 0.15 × distance`, where keyword is BM25 divided by the best BM25 score among candidates, rating is stars / 5, and distance is `1 / (1 + miles)`. Without a location the distance term is dropped and the other weights are renormalized. `search()` takes `ranker_weights={...}` to override weights (`RANKER_WEIGHTS` in `server/search.py`). Each result includes `rank_score`.
 
