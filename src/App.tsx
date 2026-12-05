@@ -368,7 +368,7 @@ export default function App() {
                   >
                     <div className="relative min-h-[120px] rounded-[22px] bg-[#e6ebdf] px-5 py-6">
                       {index === 0 && (
-                        <span className="absolute left-4 top-4 rounded-full bg-[#f3ead8] px-3.5 py-2 text-[10px] font-bold uppercase tracking-[0.15em] text-[#654f37]">
+                        <span className="absolute left-4 top-4 rounded-full bg-[#faedcd] px-3.5 py-1 text-[10px] font-bold uppercase tracking-[0.15em] text-[#654f37]">
                           Best match
                         </span>
                       )}
@@ -403,7 +403,7 @@ export default function App() {
                           {restaurant.distance_miles != null && <p className="mt-2 text-sm font-medium text-[#466149]">{restaurant.distance_miles.toFixed(1)} miles away</p>}
                         </div>
                         <span className="flex shrink-0 items-center gap-1 rounded-full bg-[#edf1e8] px-2.5 py-1.5 text-sm font-bold">
-                          <span className="text-[#8b734f]">★</span> {restaurant.rating.toFixed(1)}
+                          <span className="text-[#fcbf49]">★</span> {restaurant.rating.toFixed(1)}
                         </span>
                       </div>
 
