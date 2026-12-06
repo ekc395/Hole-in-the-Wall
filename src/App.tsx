@@ -208,34 +208,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#f4f1e9] text-[#24362b]">
-      <header className="border-b border-[#294f3b]/10 bg-[#f4f1e9]/90 backdrop-blur-md">
-        <div className="mx-auto flex h-20 max-w-[1240px] items-center justify-between px-5 lg:px-8">
-          <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-[14px] bg-[#294f3b] text-[#f0e4ca]">
-              <Icon name="spark" size={20} />
-            </span>
-            <span className="font-display text-[22px] font-semibold tracking-[-0.04em]">
-              Hole In the Wall
-            </span>
-          </div>
-
-          <nav className="hidden items-center gap-8 text-sm font-medium md:flex">
-            <a className="border-b border-[#294f3b] py-2" href="#discover">
-              Discover
-            </a>
-            <button
-              className="py-2 text-[#516458] transition hover:text-[#24362b]"
-              onClick={() => document.getElementById("results")?.scrollIntoView({ behavior: "smooth" })}
-            >
-              Results
-            </button>
-            <a className="py-2 text-[#516458] transition hover:text-[#24362b]" href="#about">
-              About
-            </a>
-          </nav>
-        </div>
-      </header>
-
       <main>
         <section id="discover" className="relative overflow-hidden px-5 pb-12 pt-14 lg:px-8 lg:pb-20 lg:pt-20">
           <div className="leaf leaf-one" />
@@ -248,7 +220,7 @@ export default function App() {
             </h1>
 
             <p className="mx-auto mt-6 max-w-[560px] text-base leading-7 text-[#5d6c62] sm:text-lg">
-              Search the Seattle-area business data from the notebooks and discover what matches your craving.
+              Find Seattle-area restaurants by cuisine, dish, or atmosphere.
             </p>
 
             <div className="mt-10 rounded-[30px] border border-[#294f3b]/10 bg-[#fffdf8] p-5 text-left shadow-[0_24px_70px_rgba(42,61,48,0.12)] lg:p-8">
