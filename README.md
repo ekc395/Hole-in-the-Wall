@@ -2,7 +2,7 @@
 
 A search engine for finding hole-in-the-wall restaurants in the Seattle area, with a React + TypeScript UI and a local Python search API. Search for food, restaurant names, or words reviewers use to describe a place, then filter by city.
 
-Built for INFO 376 using the [Google Local reviews dataset](https://mcauleylab.ucsd.edu/public_datasets/gdrive/googlelocal/) (UCSD). Search uses an inverted index and BM25 written from scratch. The notebooks also explore ambience vocabulary; automatic query expansion with that vocabulary is not currently enabled in the app.
+Built for INFO 376 using the [Google Local reviews dataset](https://mcauleylab.ucsd.edu/public_datasets/gdrive/googlelocal/) (UCSD). Search uses an inverted index and BM25 written from scratch. Queries are expanded with WordNet synonyms and the ambience word lists from `ambience.ipynb`.
 
 **Coverage:** restaurants in Seattle, Bellevue, Redmond, Shoreline, Lynnwood, Bothell, Kirkland, Renton, Kent, Tukwila, Edmonds, and Federal Way. The documented cleaned dataset contains 4,931 restaurants and approximately 1.09 million reviews with text; the app indexes each restaurant's 10 most recent reviews (about 48,000 in total).
 
@@ -94,7 +94,9 @@ The API uses the notebook's tokenizer and BM25 parameters (`k1=1.5`, `b=0.75`), 
 
 Review counts and average ratings come from business metadata, not the indexed sample. Excerpts are matching review text, not generated restaurant descriptions. Matched-term tags show query terms found in indexed documents. Matched-term tags include synonym matches.
 
-**Query expansion.** Each query word is expanded with WordNet (via NLTK): via base form (`noodles` → `noodle`) plus up to 5 single-word synonyms from its 2 most common senses (`cheap` → `inexpensive`). Only synonyms that appear in the index are used, and they will count half as much as the typed words (`EXPANSION_WEIGHT = 0.5` in `server/search.py`), so exact matches will still rank first. The API does not currently load `ambience.json`.
+**Query expansion.** Each query word is expanded with WordNet (via NLTK): via base form (`noodles` → `noodle`) plus up to 5 single-word synonyms from its 2 most common senses (`cheap` → `inexpensive`). Only synonyms that appear in the index are used, and they will count half as much as the typed words (`EXPANSION_WEIGHT = 0.5` in `server/search.py`), so exact matches will still rank first. If `data/ambience.json` exists, a query word that names an ambience list (`cozy`, `lively`, `romantic`, …) is also expanded with that list's words at the same weight (`cozy` → `quaint`, `intimate`, `fireplace`, …). Without the file, only WordNet is used; `data_status.query_expansion` reports which is active.
+
+**Cuisine words.** If the query contains a cuisine word from `CUISINES` in `server/search.py` (`italian`, `mexican`, `thai`, …), only restaurants that match that word in their name, categories, or indexed reviews are returned, so `cozy italian` no longer returns cozy places that aren't Italian. Other query words still only affect ranking.
 
 ## Development
 

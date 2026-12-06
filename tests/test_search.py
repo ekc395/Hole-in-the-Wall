@@ -67,6 +67,25 @@ class SearchTests(unittest.TestCase):
             top = service.search('ramen', **here)[0]
             self.assertAlmostEqual(top['rank_score'], 0.6 + 0.25 * 3 / 5 + 0.15, places=4)
 
+    def test_ambience_expansion_and_cuisine_filter(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            businesses = [dict(gmap_id=str(i), name=name, city='Seattle', category=['Restaurant']) for i, name in
+                          [(1, 'Trattoria'), (2, 'Corner Cafe'), (3, 'Noodle Bar')]]
+            (root / 'meta-SeattleArea.json').write_text(''.join(json.dumps(x)+'\n' for x in businesses))
+            reviews = [dict(gmap_id=gid, user_id='u', time=1, text=text) for gid, text in
+                       [('1', 'Quaint little Italian spot'), ('2', 'So cozy'), ('3', 'Cozy, but the Italian dishes were odd')]]
+            (root / 'review-SeattleArea.json').write_text(''.join(json.dumps(x)+'\n' for x in reviews))
+            (root / 'ambience.json').write_text(json.dumps({'cozy': ['cozy', 'quaint']}))
+            service = SearchService(root, expander=lambda term: [])
+            self.assertIn('ambience', service.status['query_expansion'])
+            self.assertEqual(service.expand_query(['cozy']), {'cozy': ['quaint']})
+            self.assertEqual({r['id'] for r in service.search('cozy')}, {'1', '2', '3'})  # '1' only via quaint
+            # The cuisine word is required: '2' matches only cozy and is dropped.
+            results = service.search('cozy italian')
+            self.assertEqual({r['id'] for r in results}, {'1', '3'})
+            self.assertEqual(next(r for r in results if r['id'] == '1')['matched_terms'], ['italian', 'quaint'])
+
 
 if __name__ == '__main__':
     unittest.main()

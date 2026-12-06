@@ -1,13 +1,17 @@
-# Python document for BM25 tokenization/scoring, summed by restaurant, metadata search, and WordNet query expansion
+# Python document for BM25 tokenization/scoring, summed by restaurant, metadata search, and WordNet + ambience query expansion
 
+import json
 import math
 import re
 from collections import Counter, defaultdict
-from .data_loader import load_data
+from .data_loader import DATA_DIR, load_data
 
 EXPANSION_WEIGHT = 0.5  
 MAX_SYNSETS = 2         
 MAX_SYNONYMS = 5
+# A query naming one of these keeps only restaurants that match it (name, category, or reviews).
+CUISINES = {'american', 'chinese', 'ethiopian', 'filipino', 'french', 'greek', 'indian', 'italian', 'japanese',
+            'korean', 'mediterranean', 'mexican', 'spanish', 'thai', 'vietnamese'}
 # Hybrid ranker: weighted sum of keyword (BM25 / best BM25), rating (/ 5), and distance (1 / (1 + miles / scale)).
 RANKER_WEIGHTS = {'keyword': 0.6, 'rating': 0.25, 'distance': 0.15}
 DISTANCE_SCALE_MILES = 1.0
@@ -46,6 +50,12 @@ def load_wordnet():
     return wn
 
 
+def load_ambience(data_dir):
+    """Ambience word lists from ambience.ipynb ({'cozy': [...], ...}); empty if the file is missing."""
+    path = data_dir / 'ambience.json'
+    return json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
+
+
 class WordNetExpander:
     def __init__(self, wordnet=None):
         self.wn = wordnet if wordnet is not None else load_wordnet()
@@ -80,7 +90,9 @@ class SearchService:
     def __init__(self, data_dir=None, expander=None):
         self.records, reviews, self.status = load_data() if data_dir is None else load_data(data_dir)
         self.expander = expander if expander is not None else WordNetExpander()
-        self.status['query_expansion'] = 'wordnet' if getattr(self.expander, 'available', True) else 'off'
+        self.ambience = load_ambience(DATA_DIR if data_dir is None else data_dir)
+        wordnet_on = getattr(self.expander, 'available', True)
+        self.status['query_expansion'] = '+'.join(name for name, on in [('wordnet', wordnet_on), ('ambience', self.ambience)] if on) or 'off'
         self.documents = [(gid, ' '.join([r['name'], *r['categories']]), False) for gid, r in self.records.items()]
         self.documents += [(r['gmap_id'], english_text(r['text']), True) for r in reviews]
         self.index = defaultdict(dict)
@@ -96,7 +108,8 @@ class SearchService:
         #Map each query term to its synonyms that occur in the index and aren't already query terms
         expansions = {}
         for term in dict.fromkeys(terms):
-            synonyms = [s for s in self.expander(term) if s in self.index and s not in terms and s not in STOPWORDS]
+            candidates = dict.fromkeys([*self.expander(term), *self.ambience.get(term, [])])
+            synonyms = [s for s in candidates if s in self.index and s not in terms and s not in STOPWORDS]
             if synonyms:
                 expansions[term] = synonyms
         return expansions
@@ -138,6 +151,9 @@ class SearchService:
             for gid, score in term_scores.items():
                 scores[gid] += score
         candidates = scores if terms else self.records
+        cuisines = CUISINES.intersection(terms)
+        if cuisines:
+            candidates = [gid for gid in candidates if cuisines & matches[gid]]
         ids = [gid for gid in candidates if not city or city.casefold() == 'anywhere' or (self.records[gid]['city'] or '').casefold() == city.casefold()]
         ids = [gid for gid in ids if in_radius(gid)]
         # Without a location, drop the distance term and renormalize the remaining weights.
