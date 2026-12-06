@@ -118,7 +118,7 @@ Review counts and average ratings come from business metadata, not the indexed s
 
 ### Loading the clean data
 
-For notebook work, use `load_data.py` to load `restaurants.csv` and `reviews.parquet`. It restores the right types (IDs as text, `category` as a list, `misc` as a dict, `price` as 1–4 or `<NA>`). The API has its own adapters in `server/data_loader.py`.
+For notebook work, use `load_data.py` to load `restaurants.csv` and `reviews.parquet`. It restores the right types (IDs as text, `category` as a list, `misc` as a dict). The API has its own adapters in `server/data_loader.py`.
 
 ```python
 from load_data import load_restaurants, load_reviews
@@ -127,7 +127,7 @@ restaurants = load_restaurants()  # one row per restaurant
 reviews = load_reviews()          # one row per review; join on gmap_id
 ```
 
-**restaurants.csv:** `gmap_id, name, address, city, latitude, longitude, category, price, avg_rating, num_of_reviews, description, misc, temporarily_closed`
+**restaurants.csv:** `gmap_id, name, address, city, latitude, longitude, category, avg_rating, num_of_reviews, description, misc, temporarily_closed`
 
 **reviews.parquet:** `gmap_id, user_id, time, rating, text`
 
